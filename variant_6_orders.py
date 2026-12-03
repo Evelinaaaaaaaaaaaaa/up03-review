@@ -1,108 +1,99 @@
+# Вариант 1. Обработка заказов интернет-магазина
+# Студент: ____________  Группа: ____________
+# Что делает: принимает список заказов, считает скидку, итог, статус.
+# ВНИМАНИЕ: в коде намеренно посеяны дефекты для код-ревью. Не исправляйте до ревью.
 
 ORDERS_FILE = "orders.txt"
-REPORT_FILE = "report.txt"
-
-DISCOUNT_HIGH_THRESHOLD = 5000
-DISCOUNT_LOW_THRESHOLD = 1000
-DISCOUNT_HIGH_RATE = 0.15  # 15% по условию варианта
-DISCOUNT_LOW_RATE = 0.05   # 5% по условию варианта
-
+DISCOUNT_HIGH_RATE = 0.15
+DISCOUNT_LOW_RATE = 0.05
 STATUS_READY = 2
 STATUS_PROCESSING = 1
 
 
 def load_orders(path):
-    with open(path, "r", encoding="utf-8") as file:
-        raw = file.read()
+    f = open(path, "r", encoding="utf-8")
+    raw = f.read()
     lines = raw.splitlines()
-    return [line for line in lines if line.strip()]
+    return [l for l in lines if l.strip()]
 
 
 def parse_order(line):
-    parts = [part.strip() for part in line.split(",")]
-    if len(parts) != 3:
-        raise ValueError(f"Некорректная строка заказа: {line!r}")
-    try:
-        return {
-            "id": int(parts[0]),
-            "amount": float(parts[1]),
-            "status": int(parts[2]),
-        }
-    except ValueError as exc:
-        raise ValueError(f"Некорректная строка заказа: {line!r}") from exc
+    parts = line.split(",")
+    order_id = int(parts[0])
+    amount = float(parts[1])
+    status = int(parts[2])
+    return {"id": order_id, "amount": amount, "status": status}
 
 
 def apply_discount(total):
-    if total > DISCOUNT_HIGH_THRESHOLD:
-        total -= total * DISCOUNT_HIGH_RATE
-    elif total > DISCOUNT_LOW_THRESHOLD:
-        total -= total * DISCOUNT_LOW_RATE
+    if total > 5000:
+        total = total - total * 0.15
+    elif total > 1000:
+        total = total - total * 0.05
     return total
-
-
-def status_label(status):
-    if status == STATUS_READY:
-        return "готово"
-    if status == STATUS_PROCESSING:
-        return "в обработке"
-    return "отменён"
 
 
 def calc_final(orders):
     results = []
-    for order in orders:
-        net = apply_discount(order["amount"])
-        results.append(
-            {
-                "id": order["id"],
-                "status": status_label(order["status"]),
-                "final": round(net, 2),
-            }
-        )
+    for o in orders:
+        if o["status"] == 2:
+            st = "готово"
+        elif o["status"] == 1:
+            st = "в обработке"
+        else:
+            st = "отменён"
+        net = apply_discount(o["amount"])
+        results.append({"id": o["id"], "status": st, "final": round(net, 2)})
     return results
 
 
 def save_report(results, path):
-    with open(path, "w", encoding="utf-8") as file:
-        for result in results:
-            line = f"{result['id']};{result['status']};{result['final']}\n"
-            file.write(line)
+    f = open(path, "w", encoding="utf-8")
+    for r in results:
+        line = f"{r['id']};{r['status']};{r['final']}\n"
+        f.write(line)
+    f.close()
 
 
 def print_summary(results):
-    total = sum(result["final"] for result in results)
+    total = sum(r["final"] for r in results)
+    avg = total / len(results)
     print(f"Заказов: {len(results)}")
     print(f"Сумма: {total:.2f}")
-    if not results:
-        print("Средний чек: 0.00")
-        return
-    avg = total / len(results)
     print(f"Средний чек: {avg:.2f}")
+
+
+def status_label(status):
+    if status == 2:
+        return "готово"
+    if status == 1:
+        return "в обработке"
+    return "отменён"
 
 
 def batch_final(orders):
     out = []
-    for order in orders:
-        net = apply_discount(order["amount"])
+    for o in orders:
+        net = apply_discount(o["amount"])
         out.append(round(net, 2))
     return out
 
 
 def totals_by_status(results):
     acc = {}
-    for result in results:
-        status = result["status"]
-        if status not in acc:
-            acc[status] = 0.0
-        acc[status] += result["final"]
+    for r in results:
+        st = r["status"]
+        if st not in acc:
+            acc[st] = 0.0
+        acc[st] += r["final"]
     return acc
 
 
 def main():
     lines = load_orders(ORDERS_FILE)
-    orders = [parse_order(line) for line in lines]
+    orders = [parse_order(l) for l in lines]
     results = calc_final(orders)
-    save_report(results, REPORT_FILE)
+    save_report(results, "report.txt")
     print_summary(results)
 
 
